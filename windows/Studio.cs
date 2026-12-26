@@ -125,8 +125,13 @@ sealed class Studio : Window
     protected override void OnDpiChanged(DpiScale a, DpiScale b) { base.OnDpiChanged(a, b); placed = false; }
     void Tick(object o, EventArgs e)
     {
-        var t = ((RenderingEventArgs)e).RenderingTime; if (t == last || WindowState == WindowState.Minimized) return;
-        float dt = last == TimeSpan.Zero ? 1 / 60f : M.clamp((float)(t - last).TotalSeconds, 0.001f, 0.05f); last = t; Draw(dt);
+        var t = ((RenderingEventArgs)e).RenderingTime;
+        double elapsed = (t - last).TotalSeconds;
+        // Limit the large preview independently of the live cursor.
+        int fps = !IsActive ? 12 : act == Act.idle && turning >= 1 ? 15 : 30;
+        if (WindowState == WindowState.Minimized || elapsed < 1.0 / fps - 0.001) return;
+        last = t;
+        Draw(M.clamp((float)elapsed, 0.001f, 0.1f));
     }
     void Draw(float dt)
     {

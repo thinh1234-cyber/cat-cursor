@@ -123,9 +123,14 @@ sealed partial class Rig       // Creatures.cs has the birds and dragons, Wardro
             {   // Two bones, wide in the middle, for a leaf shape instead of a spike.
                 bool under = s.hat >= Hat.leaf && s.hat <= Hat.wizard;       // only the upper half comes through such a hat, and nothing through a leaf hat
                 float tall = ((redPanda ? 19 : 24) - 6 * back) * e * (1 - pose.tuck * 0.55f) * (s.hat == Hat.leaf ? 0.4f : 1);
-                V3 mid = H(-2.5f - 4 * back, side * (11 + 2 * back), 9 + tall * 0.5f), tip = H(-4 - 11 * back, side * (13 + 6 * back), 9 + tall);
+                // Oversized canine ears can clip the outline during a fall.
+                if (wolf || husky) tall = Math.Min(tall, 29);
+                V3 mid = H(-2.5f - 4 * back, side * (11 + 2 * back), 9 + tall * 0.5f);
                 Add(H(-2, side * 9, under ? 12 : 7), under ? 4 : 10.5f, mid, under ? 5.6f : 6.9f, Part.ear, 6, F, 0, 0.5f, side);
-                Add(mid, under ? 5.6f : 6.9f, tip, 1.5f + pose.tuck * 3, Part.ear, 5, F, 0.5f, 1, side);
+                // Round the cat's ear without extending its silhouette when tucked.
+                float rounding = s.animal == Animal.cat ? 2.4f * (1 - pose.tuck) : 0;
+                V3 tip = H(-4 - 11 * back, side * (13 + 6 * back), 9 + tall - rounding);
+                Add(mid, under ? 5.6f : 6.9f, tip, 1.5f + rounding + pose.tuck * 3, Part.ear, 5, F, 0.5f, 1, side);
             }
         }
 
