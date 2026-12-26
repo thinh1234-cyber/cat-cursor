@@ -20,6 +20,11 @@ static class SelfTest
 
     public static bool Logic(string path)
     {
+        var pacing = new FrameCache();
+        Check("sleep skips intermediate frames", pacing.Ready(0, 5) && !pacing.Ready(0.15, 5) && pacing.Ready(0.2, 5));
+        Check("input interrupts sleep pacing", pacing.Ready(0.21, FrameCache.Rate(Act.sleep, false)));
+        Check("walking and running have separate limits", FrameCache.Rate(Act.walk, false) == 30 && FrameCache.Rate(Act.run, false) == 60);
+        Check("quiet animation rates", FrameCache.Rate(Act.sit, true) == 15 && FrameCache.Rate(Act.sleep, true) == 5);
         var f = Fresh(); Check("settles to idle", f.anim.act == Act.idle, f.anim.act);
         var paw = Rig.ProjectGround(M.cos(f.anim.heading) * 33, M.sin(f.anim.heading) * 33);
         Check("paws rest on the pointer", M.hypot(f.pos.x + paw.x * 0.72 - 500, f.pos.y + paw.y * 0.72 - 501) < 2);

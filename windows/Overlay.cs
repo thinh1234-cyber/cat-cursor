@@ -85,6 +85,8 @@ sealed class Overlay
             follower.jump(new P2(at.x / S + 60, -at.y / S + 30)); win.Canvas(8, 8).Clear(); win.Present(at.x, at.y, 0); win.Show(true);
             float? volume = SystemVolume.Read(), said = null; bool busy = false, menu = false, typing = false, away = false, swapped = false, remote = false, deaf = false; uint lastInput = 0; string pointer = "";
             var clock = System.Diagnostics.Stopwatch.StartNew();
+            var cache = new FrameCache();
+            bool visible = false;
             while (!stop)
             {
                 while (Native.PeekMessage(out var msg, IntPtr.Zero, 0, 0, 1)) { Native.TranslateMessage(ref msg); Native.DispatchMessage(ref msg); }
@@ -135,19 +137,20 @@ sealed class Overlay
                 double z = S * k * follower.shrink, x0 = follower.pos.x * S - Rig.OriginX * z, y0 = -follower.pos.y * S + Rig.OriginY * z;
                 int left = (int)Math.Floor(x0), bottom = (int)Math.Ceiling(y0), w = (int)Math.Ceiling(Rig.CanvasW * z) + 1, h = (int)Math.Ceiling(Rig.CanvasH * z) + 1;
                 power.Step(dt, model.Current, follower, k * follower.shrink, S, fade, model.set.opacity, win.Handle, model.Level);
-                if (fade > 0.01 || script != null)
+                bool quiet = follower.idle > 1.5 && M.hypot(follower.pos.x - was.x, follower.pos.y - was.y) < 0.05 && !yarn.Moving && !power.Showing;
+                int fps = FrameCache.Rate(follower.anim.act, quiet && fade > 0.99 && !typing && !away);
+                if (script != null || fade > 0.01 && cache.Ready(now, fps))
                 {
-                    var c = win.Canvas(w, h); Still.Live(c, follower.anim, model.Current, (float)z, (float)((left - x0) / z), (float)((y0 - bottom) / z));
+                    visible = true;
+                    var c = win.Canvas(w, h); Still.Live(c, follower.anim, model.Current, (float)z, (float)((left - x0) / z), (float)((y0 - bottom) / z), cache: script == null && quiet ? cache : null);
                     win.Present(left, bottom - h, fade * model.set.opacity); watch?.Invoke(scripted, c, follower);
                 }
-                else win.Present(left, bottom - h, 0);
+                else if (visible && fade <= 0.01) { win.Present(left, bottom - h, 0); visible = false; }
                 yarn.Step(dt, at, m.left, S); yarn.Hide(away); HasYarn = yarn.Present;
 
-                // Napping costs next to nothing: drop the frame rate when little is happening.
-                bool quiet = follower.idle > 1.5 && M.hypot(follower.pos.x - was.x, follower.pos.y - was.y) < 0.05 && !yarn.Moving && !power.Showing && follower.anim.act != Act.play;
+                // Poll input independently of low-rate resting frames.
                 if (script != null) Thread.Sleep(8);
-                else if (follower.anim.act == Act.sleep && follower.idle > 45 || fade < 0.01) Thread.Sleep(55);
-                else if (quiet) Thread.Sleep(26);
+                else if (fade < 0.01 || fps < 60) Thread.Sleep(15);
                 // Over Remote Desktop DwmFlush can take 90 ms, which made the cat jerk along at 11 frames a second. There a plain 8 ms timer is used.
                 else if (remote || Native.DwmFlush() != 0) Thread.Sleep(Math.Max(1, (int)(8 - (clock.Elapsed.TotalSeconds - now) * 1000)));
             }
